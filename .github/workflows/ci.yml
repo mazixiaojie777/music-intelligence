@@ -1,0 +1,78 @@
+name: Verify
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: music
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: music
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U music"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m ruff check app tests migrations
+      - run: python -m mypy app
+      - run: python -m alembic upgrade head && python -m alembic check
+        env:
+          DATABASE_URL: postgresql+asyncpg://music:runner-only@localhost:5432/music
+      - run: python -m pytest --cov=app
+        env:
+          MI_TEST_DATABASE_URL: postgresql+asyncpg://music:runner-only@localhost:5432/music
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      MI_E2E_URL: http://localhost:8080
+      APP_ORIGIN: http://localhost:8080
+      POSTGRES_PASSWORD: isolated-ci-database
+      POSTGRES_APP_PASSWORD: isolated-ci-app-database
+      JWT_SECRET: isolated-ci-secret-not-used-in-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: docker compose up --build --wait
+      - working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium && npm run e2e
+      - if: always()
+        run: docker compose logs --tail=100 && docker compose down -v

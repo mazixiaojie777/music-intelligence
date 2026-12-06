@@ -1,0 +1,37 @@
+export type Theme = 'dark' | 'light';
+export type User = { id: string; email: string; name: string; avatar: string | null; theme: Theme; ai_consent: boolean };
+export type Session = { access_token: string; user: User };
+export type Page<T> = { items: T[]; total: number; offset: number; limit: number };
+export type Source = 'local' | 'netease' | 'candidate' | 'spotify_snapshot';
+export type Track = { id: string; title: string; artist: string; album: string | null;
+  source: Source; version: string; isrc: string | null; mbid: string | null;
+  duration_ms: number | null; release_date: string | null; language: string | null;
+  genres: string[]; tags: string[]; official_url: string | null };
+export type Playlist = { id: string; name: string; category: string; description: string; source: Source;
+  source_url: string | null; track_count: number; created_at: string };
+export type PlaylistDetail = Playlist & { tracks: Track[] };
+export type MiniTrack = Pick<Track, 'id' | 'title' | 'artist'>;
+export type Change = { id: string; playlist_id: string; playlist: string; created_at: string;
+  added: MiniTrack[]; removed: MiniTrack[]; moved: MiniTrack[]; metadata: string[] };
+export type Rank = { name: string; count: number; share: number };
+export type Analytics = { counts: { tracks: number; artists: number; albums: number; genres: number;
+  plays: number | null; repeat_plays: number | null }; artists: Rank[]; albums: Rank[]; genres: Rank[];
+  languages: Rank[]; decades: Rank[]; top_played_artists: Rank[]; top_played_tracks: Rank[]; top_played_albums: Rank[];
+  sources: Record<string, number>; play_sources: Record<string, number>;
+  timeline: {date: string; collections: number; plays: number | null}[];
+  heatmap: {day: number; hour: number; count: number}[];
+  genre_links: {from: string; to: string; count: number}[];
+  latest_discoveries: {artist: string; first_collection_in_range: string}[];
+  coverage: { playback_history_available?: boolean; play_history_available: boolean; timezone: string };
+  recent_changes: Change[];
+};
+export type ProviderStatus = { netease: { tracks: number; link_import_enabled: boolean };
+  local: { tracks: number }; candidate: { tracks: number }; spotify_snapshot: { tracks: number } };
+export type Recommendation = { track: Track; confidence: number; reasons: string[];
+  related_artist: string | null; related_tags: string[] };
+export type RecommendationResult = { status: 'ready' | 'needs_candidates' | 'needs_profile';
+  candidate_count: number; items: Recommendation[] };
+export type AiStatus = { configured: boolean; consent: boolean; eligible_sources: string[] };
+export const sourceNames: Record<Source, string> = {
+  local: '本地文件', netease: '网易云文件', candidate: '授权候选库', spotify_snapshot: 'Spotify 文件快照',
+};
