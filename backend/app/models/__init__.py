@@ -75,6 +75,7 @@ class Track(Owned, Base):
     language: Mapped[str | None] = mapped_column(String(50))
     tags: Mapped[list] = mapped_column(JSON)
     genres: Mapped[list] = mapped_column(JSON)
+    genre_lookup: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     external_ai_permission: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     official_url: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

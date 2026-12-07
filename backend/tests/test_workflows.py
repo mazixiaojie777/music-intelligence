@@ -57,6 +57,24 @@ def song(title, artist="Yuzu", **fields):
     return {"title": title, "artist": artist, "genres": "Ambient|Electronic", **fields}
 
 
+async def test_local_music_profile_works_without_model_or_external_consent(api, monkeypatch):
+    await register(api)
+    await upload(api, [song("Rain", "Local Artist")])
+    await upload(api, [song("Tides", "NetEase Artist")], source="netease")
+
+    async def no_external_call(*_args, **_kwargs):
+        pytest.fail("A local profile must not call the model")
+
+    monkeypatch.setattr(provider, "completion", no_external_call)
+    monkeypatch.setattr(provider, "configured", lambda: False)
+    response = await api.post("/api/v1/ai/chat", json={"question": "我的音乐品味怎么样？"})
+    assert response.status_code == 200, response.text
+    result = response.json()["data"]
+    assert result["usage"] is None and "你收藏了 2 首歌" in result["content"]
+    assert "Local Artist" in result["content"] and "NetEase Artist" in result["content"]
+    assert set(result["evidence"][0]["sources"]) == {"local", "netease"}
+
+
 @pytest.mark.asyncio
 async def test_refresh_rotation_and_logout(api):
     await register(api)

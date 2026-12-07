@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from app.api import ai, auth, imports, insights, music, playlists, providers, research
+from app.api import ai, auth, genres, imports, insights, music, playlists, providers, research
 from app.core.config import settings
 from app.core.db import engine
 from app.core.http import data, fail
@@ -24,7 +24,7 @@ app = FastAPI(
     redoc_url=None,
 )
 app.add_middleware(RequestPolicy)
-for module in (auth, imports, providers, music, playlists, insights, ai, research):
+for module in (auth, imports, providers, music, playlists, insights, ai, research, genres):
     app.include_router(module.router, prefix="/api/v1")
 
 

@@ -123,7 +123,7 @@ code { font-family: "Cascadia Mono", monospace; overflow-wrap: anywhere; }
   box-shadow: 0 18px 35px #120e307e, inset 0 0 40px #0a06166a; }
 .record-disc span { display: grid; place-items: center; width: 34%; aspect-ratio: 1; border-radius: 50%;
   background: #9b79e3; color: #20183c; box-shadow: 0 0 0 5px #17112dba; transform: rotate(22deg); }
-.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
 .stat-card { position: relative; min-width: 0; min-height: 122px; background: var(--panel);
   border: 1px solid var(--line); border-radius: var(--radius); padding: 17px 16px 13px; }
 .stat-card p { font-size: .87rem; color: var(--muted-strong); padding-right: 30px; }
@@ -226,11 +226,6 @@ legend { font-size: .86rem; padding: 0 4px; color: var(--muted-strong); }
 .messages { display: grid; gap: 8px; margin: 10px 0; }
 .message.user { background: var(--accent-bg); }
 .message p { white-space: pre-wrap; margin-top: 4px; }
-.heat-scroll { overflow: auto; }
-.heatmap { display: grid; grid-template-columns: 42px repeat(24, minmax(15px, 1fr)); align-items: center; gap: 4px; min-width: 510px; }
-.heatmap small, .heat-row > span:first-child { color: var(--muted); font-size: .78rem; }
-.heat-row { display: contents; }
-.heat-cell { aspect-ratio: 1.35; min-height: 13px; border-radius: 3px; background: var(--accent-fill); }
 .launch { display: grid; align-content: center; justify-content: center; gap: 10px; min-height: 100dvh; }
 .auth-screen { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 100dvh; }
 .auth-art { color: #f4edff; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column;
@@ -259,6 +254,7 @@ legend { font-size: .86rem; padding: 0 4px; color: var(--muted-strong); }
 @media (max-width: 890px) {
   .three-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-grid > :last-child { grid-column: 1 / -1; }
   .panel { padding: 16px; }
 }
 @media (max-width: 720px) {

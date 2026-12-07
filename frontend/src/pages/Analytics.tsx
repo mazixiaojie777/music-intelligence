@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GenreNetwork, GenreRadar, GenreRing, Heatmap, RankList, Timeline } from '../charts/MusicCharts';
+import { GenreNetwork, GenreRadar, GenreRing, RankList, Timeline } from '../charts/MusicCharts';
 import { Empty, ErrorLine, Header, Loading, Panel } from '../components/ui';
 import { useData } from '../hooks/useData';
 import { params } from '../services/api';
@@ -11,7 +11,7 @@ export function AnalyticsPage() {
   const [source, setSource] = useState('');
   const [window, setWindow] = useState('month');
   const result = useData<Analytics>('/analytics/profile' + params({ start, end, source, granularity: window }));
-  return <><Header title="音乐分析" description="按时间及来源探索收藏和播放事件。"/>
+  return <><Header title="音乐分析" description="按时间和来源探索你的收藏。"/>
     <Panel><div className="filters">
       <label>起始日期<input type="date" value={start} onChange={(e) => setStart(e.target.value)}/></label>
       <label>结束日期<input type="date" value={end} onChange={(e) => setEnd(e.target.value)}/></label>
@@ -29,10 +29,9 @@ export function AnalyticsPage() {
 function AnalyticsResults({value}: {value: Analytics}) {
   const sources = Object.entries(value.sources).map(([source, count]) => `${sourceNames[source as Source] ?? source} ${count} 首`);
   return <>
-    <Panel title="收藏与播放时间线" note={sources.length ? sources.join(' · ') + ' · UTC' : '所选范围内暂无收藏来源 · UTC'}>
+    <Panel title="收藏时间线" note={sources.length ? sources.join(' · ') + ' · UTC' : '所选范围内暂无收藏来源 · UTC'}>
       <Timeline values={value.timeline}/>
-      <p className="muted">{value.counts.plays === null ? '所选范围内没有经过验证时间格式的播放事件。'
-        : `播放事件 ${value.counts.plays} 次，重复播放事件 ${value.counts.repeat_plays} 次。`}</p></Panel>
+    </Panel>
     <div className="two-grid">
       <Panel title="收藏艺术家"><RankList ranks={value.artists}/></Panel>
       <Panel title="收藏专辑" note="目录总曲目数未提供，完整度暂不可算。"><RankList ranks={value.albums}/></Panel>
@@ -40,10 +39,6 @@ function AnalyticsResults({value}: {value: Analytics}) {
       <Panel title="主要流派"><GenreRadar ranks={value.genres}/></Panel>
       <Panel title="发行年代"><RankList ranks={value.decades}/></Panel>
       <Panel title="曲目语言"><RankList ranks={value.languages}/></Panel>
-    </div>
-    <Panel title="播放活动热力图" note="按星期和小时聚合用户提供的播放时间 · UTC"><Heatmap events={value.heatmap}/></Panel>
-    <div className="three-grid"><Panel title="播放艺人"><RankList ranks={value.top_played_artists}/></Panel>
-      <Panel title="播放曲目"><RankList ranks={value.top_played_tracks}/></Panel><Panel title="播放专辑"><RankList ranks={value.top_played_albums}/></Panel>
     </div>
     <div className="two-grid">
       <Panel title="流派共现网络" note="连线宽度代表两个标签出现在同一收藏曲目的次数，展示前 12 项。">

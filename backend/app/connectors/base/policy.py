@@ -12,12 +12,14 @@ class Permission:
     ai: bool = False
     export: bool = False
     transfer: bool = False
+    genre_lookup: bool = False
     retention: str = "none"
 
 
 POLICY = {
     "netease": Permission(
-        "网易云用户文件", read=True, store=True, analyze=True, export=True, retention="until_removed"
+        "网易云用户文件", read=True, store=True, analyze=True, export=True,
+        genre_lookup=True, retention="until_removed"
     ),
     "local": Permission(
         "本地音乐文件",
@@ -26,6 +28,7 @@ POLICY = {
         analyze=True,
         ai=True,
         export=True,
+        genre_lookup=True,
         retention="until_removed",
     ),
     "candidate": Permission("授权候选库", read=True, store=True, export=True, retention="until_removed"),

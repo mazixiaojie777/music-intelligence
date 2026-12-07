@@ -6,10 +6,11 @@ import type { Analytics, Rank } from '../types/music';
 const palette = ['#b4a1fe', '#8d72ff', '#6389fd', '#55b6c8', '#de8bbd', '#8f9cb9'];
 
 export function Timeline({ values }: { values: Analytics['timeline'] }) {
-  if (!values.length) return <div className="chart-empty"><Empty title="还没有活动数据" detail="导入音乐后，这里会显示收藏与播放事件。" /></div>;
-  return <div className="chart-area" role="img" aria-label="收藏与实际播放时间序列">
+  const collections = values.filter((entry) => entry.collections > 0);
+  if (!collections.length) return <div className="chart-empty"><Empty title="所选范围内暂无收藏"/></div>;
+  return <div className="chart-area" role="img" aria-label="收藏时间序列">
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-      <AreaChart data={values} margin={{ top: 16, right: 12, left: -28, bottom: 0 }}>
+      <AreaChart data={collections} margin={{ top: 16, right: 12, left: -28, bottom: 0 }}>
         <defs><linearGradient id="collection-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#ac92ff" stopOpacity={0.32}/><stop offset="100%" stopColor="#ac92ff" stopOpacity={0.02}/>
         </linearGradient></defs>
@@ -18,9 +19,7 @@ export function Timeline({ values }: { values: Analytics['timeline'] }) {
         <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} tickLine={false} axisLine={false}/>
         <Tooltip contentStyle={{background: 'var(--panel)', borderColor: 'var(--line)', borderRadius: '10px'}}/>
         <Area name="收藏曲目" type="monotone" dataKey="collections" stroke="#b4a1fe" strokeWidth={2}
-          fill="url(#collection-fill)" dot={values.length <= 2} isAnimationActive={false}/>
-        {values.some((entry) => entry.plays !== null) && <Area name="播放事件" type="monotone" dataKey="plays"
-          stroke="#55b6c8" strokeWidth={2} fill="transparent" dot={values.length <= 2} isAnimationActive={false}/>}
+          fill="url(#collection-fill)" dot={collections.length <= 2} isAnimationActive={false}/>
       </AreaChart>
     </ResponsiveContainer>
   </div>;
@@ -61,22 +60,6 @@ export function GenreRadar({ ranks }: { ranks: Rank[] }) {
       <Radar name="标签出现次数" dataKey="count" stroke="#a98cff" fill="#a98cff" fillOpacity={0.3} isAnimationActive={false}/>
     </RadarChart>
   </ResponsiveContainer></div>;
-}
-
-export function Heatmap({ events }: { events: Analytics['heatmap'] }) {
-  if (!events.length) return <Empty title="暂无可用于热力图的播放事件" detail="导入带明确时区的 played_at 字段后可查看。"/>;
-  const counts = new Map(events.map((event) => [event.day * 24 + event.hour, event.count]));
-  const max = Math.max(...counts.values());
-  return <div className="heat-scroll"><div className="heatmap">
-    <span></span>{Array.from({length: 24}, (_, hour) => <small key={hour}>{hour % 3 === 0 ? hour : ''}</small>)}
-    {['一', '二', '三', '四', '五', '六', '日'].map((day, index) =>
-      <div className="heat-row" key={day}><span>周{day}</span>
-      {Array.from({length: 24}, (_, hour) => {
-        const value = counts.get(index * 24 + hour) ?? 0;
-        return <span key={hour} title={`周${day} ${hour}:00 UTC · ${value} 次`}
-          className="heat-cell" style={{opacity: 0.12 + 0.88 * value / max}}/>;
-      })}</div>)}
-  </div></div>;
 }
 
 export function GenreNetwork({ links }: { links: Analytics['genre_links'] }) {

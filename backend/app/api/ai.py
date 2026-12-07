@@ -17,6 +17,7 @@ from app.core.http import data, fail, page
 from app.core.security import current_user
 from app.models import Conversation, Message, Report, User
 from app.services.library import count_rows, owned_playlist
+from app.services.metadata import key
 
 router = APIRouter()
 SYSTEM = (
@@ -29,6 +30,33 @@ SYSTEM = (
 def consent(user: User):
     if not user.ai_consent:
         fail(403, "ai_consent_required", "请在设置中授权将本地数据发送给配置的模型")
+
+
+PROFILE_QUESTIONS = {
+    "我的音乐品味怎么样", "我的音乐品味有什么特点", "我的音乐品味是什么样的",
+    "看看我的音乐画像", "我的收藏主要有哪些流派",
+}
+
+
+async def local_profile_reply(db: AsyncSession, owner: str):
+    stats = await statistics(db, owner)
+    counts = stats["counts"]
+    artists = stats["artists"][:3]
+    genres = stats["genres"][:3]
+    evidence = [{"tool": "站内收藏统计", "sources": list(stats["sources"]), "data": {
+        "收藏曲目": counts["tracks"], "艺人": artists, "流派": genres,
+    }}]
+    if not counts["tracks"]:
+        return "站内收藏画像\n目前还没有可分析的收藏。导入歌单后，就能看到你收藏最多的歌手和流派。", evidence
+    artist_text = "、".join(f"{row['name']}（{row['count']} 首）" for row in artists)
+    genre_text = "、".join(f"{row['name']}（{row['count']} 首）" for row in genres)
+    genre_summary = f"已有标签中，最常见的流派是 {genre_text}。" if genres else "目前收藏缺少可用的流派标签。"
+    content = (
+        f"站内收藏画像\n你收藏了 {counts['tracks']} 首歌，涉及 {counts['artists']} 个艺人条目。"
+        f"\n收藏最多的艺人：{artist_text}。"
+        f"\n{genre_summary}"
+    )
+    return content, evidence
 
 
 @router.get("/ai/status")
@@ -58,13 +86,32 @@ async def owned_conversation(db, owner, conversation_id):
 async def chat(
     body: tools.ChatInput, user: User = Depends(current_user), db: AsyncSession = Depends(database)
 ):
+    conversation = await owned_conversation(db, user.id, body.conversation_id) if body.conversation_id else None
+    if body.local_profile or (not body.playlist_ids and key(body.question) in PROFILE_QUESTIONS):
+        content, evidence = await local_profile_reply(db, user.id)
+        usage = None
+    else:
+        content, evidence, usage = await model_reply(body, user, db, conversation)
+    question = "看看我的音乐画像" if body.local_profile else body.question.strip()
+    if conversation is None:
+        conversation = Conversation(user_id=user.id, title=question[:160])
+        db.add(conversation)
+        await db.flush()
+    db.add(Message(user_id=user.id, conversation_id=conversation.id, role="user",
+                   content=question, evidence=[]))
+    message = Message(user_id=user.id, conversation_id=conversation.id, role="assistant",
+                      content=content, evidence=evidence, usage=usage)
+    db.add(message)
+    await db.commit()
+    return data({"conversation_id": conversation.id, **message_data(message)})
+
+
+async def model_reply(body: tools.ChatInput, user: User, db: AsyncSession, conversation: Conversation | None):
     consent(user)
     if not provider.configured():
         fail(503, "llm_unconfigured", "管理员尚未配置外部模型")
     previous: list = []
-    conversation = None
-    if body.conversation_id:
-        conversation = await owned_conversation(db, user.id, body.conversation_id)
+    if conversation:
         previous = list(
             reversed(
                 (
@@ -122,32 +169,8 @@ async def chat(
     content = answer.get("content")
     if not isinstance(content, str) or not content.strip() or len(content) > 60000:
         fail(502, "llm_empty_reply", "模型没有返回可用内容")
-    if conversation is None:
-        conversation = Conversation(user_id=user.id, title=body.question.strip()[:160])
-        db.add(conversation)
-        await db.flush()
-    db.add(
-        Message(
-            user_id=user.id,
-            conversation_id=conversation.id,
-            role="user",
-            content=body.question.strip(),
-            evidence=[],
-        )
-    )
-    message = Message(
-        user_id=user.id,
-        conversation_id=conversation.id,
-        role="assistant",
-        content=content,
-        evidence=evidence,
-        usage=None
-        if first_usage is None and second_usage is None
-        else (first_usage or 0) + (second_usage or 0),
-    )
-    db.add(message)
-    await db.commit()
-    return data({"conversation_id": conversation.id, **message_data(message)})
+    usage = None if first_usage is None and second_usage is None else (first_usage or 0) + (second_usage or 0)
+    return content, evidence, usage
 
 
 def message_data(row):

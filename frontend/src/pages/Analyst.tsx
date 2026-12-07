@@ -27,11 +27,14 @@ export function Analyst() {
   const messages = useData<Page<Message>>(`/ai/conversations/${conversation}` + params({offset: page}), Boolean(conversation));
   const playlists = useData<Page<Playlist>>('/playlists?limit=100');
   const chat = useMutation({
-    mutationFn: () => api<Message & {conversation_id: string}>('/ai/chat', {method:'POST', body: {
-      question, conversation_id: conversation || null, playlist_ids: [...new Set(playlistIds.filter(Boolean))],
+    mutationFn: (localProfile: boolean) => api<Message & {conversation_id: string}>('/ai/chat', {method:'POST', body: {
+      question: localProfile ? '看看我的音乐画像' : question,
+      local_profile: localProfile, conversation_id: conversation || null,
+      playlist_ids: localProfile ? [] : [...new Set(playlistIds.filter(Boolean))],
     }}),
-    onSuccess: (response) => {
-      setConversation(response.conversation_id); setQuestion('');
+    onSuccess: (response, localProfile) => {
+      setConversation(response.conversation_id);
+      if (!localProfile) setQuestion('');
       if (messages.data) setPage(Math.floor(messages.data.total / 50) * 50);
       return cache.invalidateQueries({predicate: (query) => String(query.queryKey[1]).startsWith('/ai/conversations')});
     },
@@ -45,7 +48,7 @@ export function Analyst() {
   const save = useMutation({mutationFn: (id: string) => download(`/ai/reports/${id}/download`, 'music-report.md')});
   const ready = state.data?.configured && state.data.consent;
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); chat.mutate();
+    event.preventDefault(); chat.mutate(false);
   }
   function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); report.mutate(new FormData(event.currentTarget));
@@ -53,14 +56,15 @@ export function Analyst() {
   return <><Header title="AI 音乐分析师" description="从授权业务工具获取数据依据，生成音乐问答和报告。"/>
     <div className="dashboard-grid">
       <Panel title="音乐问答" action={<Sparkles size={19}/>}>
-        <ErrorLine error={state.error || chat.error || messages.error || playlists.error}/>
+        <ErrorLine error={state.error || messages.error || playlists.error}/>
         {state.isPending && <Loading/>}
         {state.data && !state.data.configured && <p className="muted">管理员尚未配置模型。统计报告仍可生成。</p>}
         {state.data && !state.data.consent && <p className="muted">模型处理有权提供的本地文件和另行授权的推荐候选。
           <Link className="text-link" to="/settings"> 前往设置授权</Link></p>}
         {messages.data?.items.length ? <div className="messages">{messages.data.items.map((message) =>
           <article className={`message ${message.role}`} key={message.id}>
-            <strong>{message.role === 'user' ? '你' : '分析师'}</strong><p>{message.content}</p>
+            <strong>{message.role === 'user' ? '你'
+              : message.evidence.some((item) => item.tool === '站内收藏统计') ? '站内统计' : '分析师'}</strong><p>{message.content}</p>
             {message.evidence.length > 0 && <details className="details"><summary>工具与数据依据{message.usage !== null
               && ` · ${message.usage} tokens`}</summary>{message.evidence.map((item, index) => <div key={index}>
                 <code>{item.tool} · {item.sources.join(', ')}</code><pre>{JSON.stringify(item.data, null, 2)}</pre>
@@ -76,8 +80,13 @@ export function Analyst() {
               onChange={(event) => setPlaylistIds(playlistIds.map((value, cursor) => cursor === index ? event.target.value : value))}>
               <option value="">请选择</option>{playlists.data?.items.filter((item) => item.source === 'local').map((item) =>
                 <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>)}</div>}
-          <Button type="submit" tone="primary" disabled={!ready || !question.trim() || chat.isPending}>
-            <Send size={15}/> {chat.isPending ? '分析中' : '发送'}</Button>
+          <ErrorLine error={chat.error}/>
+          <div className="actions">
+            <Button type="submit" tone="primary" disabled={!ready || !question.trim() || chat.isPending}>
+              <Send size={15}/> {chat.isPending && !chat.variables ? '分析中' : '发送'}</Button>
+            <Button onClick={() => chat.mutate(true)} disabled={chat.isPending}>
+              {chat.isPending && chat.variables ? '读取收藏中' : '查看本地音乐画像'}</Button>
+          </div>
         </form>
       </Panel>
       <Panel title="历史对话" action={<Button onClick={() => {setConversation(''); setQuestion(''); setPage(0); chat.reset();}}>新对话</Button>}>

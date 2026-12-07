@@ -9,6 +9,7 @@ test('注册、文件导入、分析、歌单和报告', async ({page}) => {
   await page.getByLabel('密码').fill(password);
   await page.getByRole('button', {name: '注册'}).click();
   await expect(page.getByRole('heading', {name:'音乐总览'})).toBeVisible();
+  await expect(page.getByText('播放事件', {exact:true})).toHaveCount(0);
   await page.getByRole('link', {name:'导入音乐', exact:true}).click();
   await page.getByLabel('选择 CSV 或 JSON').setInputFiles({
     name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('[{"title":"Missing"}]'),
@@ -38,9 +39,12 @@ test('注册、文件导入、分析、歌单和报告', async ({page}) => {
   await page.locator('.change-list summary').first().click();
   await expect(page.getByText(/变序 2/)).toBeVisible();
   await page.getByRole('link', {name:'音乐分析', exact:true}).click();
-  await expect(page.getByText('播放事件 1 次，重复播放事件 0 次。')).toBeVisible();
+  await expect(page.getByRole('img', {name:'收藏时间序列'})).toBeVisible();
+  await expect(page.getByText(/播放事件|播放活动热力图|播放艺人|播放曲目|播放专辑/)).toHaveCount(0);
   await expect(page.getByRole('img', {name:'收藏流派的共现关系'}).locator('svg').first()).toBeVisible();
   await page.getByRole('link', {name:'AI 音乐分析师', exact:true}).click();
+  await page.getByRole('button', {name:'查看本地音乐画像'}).click();
+  await expect(page.getByText(/你收藏了 2 首歌/)).toBeVisible();
   await page.getByRole('button', {name:'生成报告'}).click();
   await expect(page.getByText('## 实际数据', {exact:false})).toBeVisible();
   const downloaded = page.waitForEvent('download');

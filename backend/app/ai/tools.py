@@ -59,6 +59,7 @@ class ChatInput(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     conversation_id: str | None = Field(default=None, max_length=36)
     playlist_ids: list[str] = Field(default_factory=list, max_length=2)
+    local_profile: bool = False
 
 
 class ReportRequest(BaseModel):

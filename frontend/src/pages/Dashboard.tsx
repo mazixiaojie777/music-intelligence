@@ -2,6 +2,7 @@ import { Album, AudioLines, ChartNoAxesCombined, ChevronRight, Compass, FolderOp
   Layers3, LibraryBig, Music2, Sparkles, Upload, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { GenreRing, RankList, Timeline } from '../charts/MusicCharts';
+import { GenreLookup, type GenreLookupStatus } from '../components/GenreLookup';
 import { Empty, ErrorLine, Header, Loading, Panel } from '../components/ui';
 import { useData } from '../hooks/useData';
 import { formatDate } from '../services/api';
@@ -12,7 +13,6 @@ const stats = [
   { key: 'tracks', label: '收藏曲目', icon: Music2, note: '来自已导入资料库' },
   { key: 'artists', label: '收藏艺术家', icon: Users, note: '按艺术家名称统计' },
   { key: 'albums', label: '收藏专辑', icon: Album, note: '基于专辑元数据' },
-  { key: 'plays', label: '播放事件', icon: AudioLines, note: '仅计入明确的播放记录' },
 ] as const;
 
 export function Dashboard() {
@@ -21,8 +21,9 @@ export function Dashboard() {
   const sources = useData<ProviderStatus>('/providers/status');
   const ideas = useData<RecommendationResult>('/recommendations?limit=3');
   const ai = useData<AiStatus>('/ai/status');
+  const genreLookup = useData<GenreLookupStatus>('/analytics/genres/lookup');
   return <>
-    <Header title="音乐总览" description="查看你的收藏、播放和歌单动态。" actions={
+    <Header title="音乐总览" description="查看你的收藏和歌单动态。" actions={
       <Link className="button secondary" to="/analytics"><ChartNoAxesCombined size={16}/> 打开分析</Link>}/>
     <section className="hero"><div className="hero-copy">
       <p className="hero-kicker"><AudioLines size={17}/> 个人音乐档案</p>
@@ -38,10 +39,14 @@ export function Dashboard() {
       <strong>{result.data?.counts[key]?.toLocaleString('zh-CN') ?? '—'}</strong><small>{note}</small>
     </article>)}</div>
     <div className="dashboard-grid">
-      <Panel title="音乐活动" note="按月汇总 · 用户收藏与明确播放事件" action={<Link className="icon-link" to="/analytics" aria-label="查看音乐活动详情"><ChevronRight size={19}/></Link>}>
+      <Panel title="收藏活动" note="按月汇总收藏曲目" action={<Link className="icon-link" to="/analytics" aria-label="查看收藏活动详情"><ChevronRight size={19}/></Link>}>
         <Timeline values={result.data?.timeline ?? []}/>
       </Panel>
-      <Panel title="收藏流派" note="按导入文件中的流派标签统计"><GenreRing ranks={result.data?.genres ?? []}/></Panel>
+      <Panel title="收藏流派" note="按已保存的曲目流派统计">
+        <GenreRing ranks={result.data?.genres ?? []}/>
+        <ErrorLine error={genreLookup.error}/>
+        {genreLookup.data && <GenreLookup key={user.id} status={genreLookup.data}/>}
+      </Panel>
     </div>
     <div className="dashboard-grid">
       <Panel title="最常收藏的艺术家" note="按收藏曲目数量排序">
